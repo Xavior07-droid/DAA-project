@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HireIQ — AI Resume Screening</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --primary: #0A0A0F;
+      --accent: #6C63FF;
+      --accent2: #FF6584;
+      --accent3: #43D9AD;
+      --surface: #12121A;
+      --surface2: #1C1C28;
+      --surface3: #242433;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --text: #F0F0FF;
+      --text2: rgba(240,240,255,0.6);
+      --text3: rgba(240,240,255,0.35);
+      --selected-bg: rgba(67,217,173,0.12);
+      --selected-border: rgba(67,217,173,0.4);
+      --rejected-bg: rgba(255,101,132,0.1);
+      --rejected-border: rgba(255,101,132,0.35);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--primary);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    #root { display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--surface); }
+    ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 3px; }
+
+    /* ── Grid noise overlay ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(108,99,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(108,99,255,0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── Navigation ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(10,10,15,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2rem; height: 60px;
+    }
+    .nav-logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800; font-size: 1.25rem;
+      background: linear-gradient(135deg, #6C63FF, #43D9AD);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+    .nav-tabs { display: flex; gap: 4px; }
+    .nav-tab {
+      padding: 6px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem; font-weight: 500;
+      cursor: pointer;
+      border: none; background: transparent;
+      color: var(--text2);
+      transition: var(--transition);
+    }
+    .nav-tab:hover { color: var(--text); background: var(--surface2); }
+    .nav-tab.active { color: var(--text); background: var(--surface2); border: 1px solid var(--border2); }
+    .nav-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--accent); color: #fff;
+      font-size: 0.7rem; font-weight: 600; margin-left: 6px;
+    }
+
+    /* ── Main content ── */
+    .page { padding-top: 60px; min-height: 100vh; position: relative; z-index: 1; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 2.5rem 1.5rem; }
+
+    /* ── Upload page ── */
+    .upload-hero {
+      text-align: center;
+      padding: 3rem 0 2.5rem;
+    }
+    .upload-hero h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 800; line-height: 1.1;
+      letter-spacing: -1.5px;
+      background: linear-gradient(135deg, #F0F0FF 30%, #6C63FF 80%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 1rem;
+    }
+    .upload-hero p { color: var(--text2); font-size: 1.05rem; max-width: 560px; margin: 0 auto; }
+    .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 2rem; }
+    @media (max-width: 700px) { .upload-grid { grid-template-columns: 1fr; } }
+
+    /* ── Card base ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      transition: border-color var(--transition);
+    }
+    .card:hover { border-color: var(--border2); }
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.8rem; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--text3); margin-bottom: 1rem;
+    }
+
+    /* ── Dropzone ── */
+    .dropzone {
+      border: 2px dashed var(--border2);
+      border-radius: var(--radius);
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all var(--transition);
+      background: transparent;
+      position: relative;
+    }
+    .dropzone.over {
+      border-color: var(--accent);
+      background: rgba(108,99,255,0.06);
+    }
+    .dropzone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .dropzone-icon {
+      width: 48px; height: 48px; margin: 0 auto 1rem;
+      background: var(--surface2);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem;
+    }
+    .dropzone h3 { font-size: 0.95rem; font-weight: 500; margin-bottom: 0.4rem; }
+    .dropzone p { font-size: 0.8rem; color: var(--text3); }
+    .file-list { margin-top: 1rem; display: flex; flex-direction: column; gap: 6px; }
+    .file-item {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface2); border-radius: var(--radius-sm);
+      padding: 8px 12px; font-size: 0.82rem;
+    }
+    .file-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent3); flex-shrink: 0; }
+
+    /* ── Form elements ── */
+    textarea, input[type="text"], input[type="number"] {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      resize: vertical;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+    textarea:focus, input:focus { border-color: var(--accent); }
+    textarea { min-height: 180px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+    label { display: block; font-size: 0.8rem; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+
+    /* ── Button ── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 24px;
+      border-radius: var(--radius-sm);
+      font-family: 'Syne', sans-serif;
+      font-weight: 700; font-size: 0.9rem;
+      cursor: pointer; border: none;
+      transition: all var(--transition);
+      letter-spacing: 0.02em;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #8B63FF);
+      color: #fff;
+      box-shadow: 0 4px 24px rgba(108,99,255,0.35);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 32px rgba(108,99,255,0.5); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-ghost {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--surface3); border-color: var(--border2); }
+    .btn-sm { padding: 7px 14px; font-size: 0.8rem; }
+    .btn-full { width: 100%; }
+
+    /* ── Loading overlay ── */
+    .loading-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(10,10,15,0.92);
+      backdrop-filter: blur(12px);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 1.5rem;
+    }
+    .loading-ring {
+      width: 80px; height: 80px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-steps { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .loading-step {
+      font-size: 0.85rem; color: var(--text3);
+      transition: color 0.4s;
+    }
+    .loading-step.active { color: var(--accent); font-weight: 500; }
+    .loading-step.done { color: var(--accent3); }
+
+    /* ── Dashboard ── */
+    .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem; }
+    @media (max-width: 800px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .stat-label { font-size: 0.75rem; color: var(--text3); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; }
+    .stat-value { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; line-height: 1; }
+    .stat-sub { font-size: 0.75rem; color: var(--text3); margin-top: 0.35rem; }
+
+    /* ── Search/filter bar ── */
+    .toolbar {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 1.5rem; flex-wrap: wrap;
+    }
+    .search-wrap {
+      position: relative; flex: 1; min-width: 200px;
+    }
+    .search-wrap input {
+      padding-left: 36px; width: 100%;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .search-icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      color: var(--text3); font-size: 1rem;
+    }
+    .filter-btn {
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem; font-weight: 500;
+      cursor: pointer; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text2);
+      transition: all var(--transition);
+    }
+    .filter-btn:hover { border-color: var(--border2); color: var(--text); }
+    .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,0.1); }
+
+    /* ── Candidate card ── */
+    .candidates-grid { display: flex; flex-direction: column; gap: 10px; }
+    .candidate-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      display: grid;
+      grid-template-columns: 48px 1fr auto auto auto;
+      align-items: center;
+      gap: 1rem;
+      transition: all var(--transition);
+    }
+    .candidate-card:hover { border-color: var(--border2); transform: translateX(2px); }
+    .candidate-card.selected-card { border-color: var(--selected-border); background: var(--selected-bg); }
+    .candidate-card.rejected-card { border-color: var(--rejected-border); background: var(--rejected-bg); }
+    @media (max-width: 700px) {
+      .candidate-card { grid-template-columns: 40px 1fr; }
+      .candidate-card > *:nth-child(n+3) { grid-column: 2; }
+    }
+
+    .avatar {
+      width: 48px; height: 48px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+    .candidate-info h3 { font-weight: 500; font-size: 0.95rem; margin-bottom: 3px; }
+    .candidate-meta { font-size: 0.78rem; color: var(--text3); display: flex; gap: 12px; flex-wrap: wrap; }
+
+    .score-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 90px; }
+    .score-label { font-size: 0.7rem; color: var(--text3); }
+    .score-num { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.1rem; }
+    .score-bar { width: 90px; height: 4px; background: var(--surface3); border-radius: 2px; overflow: hidden; }
+    .score-fill { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+
+    .rank-badge {
+      width: 32px; height: 32px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.8rem;
+      background: var(--surface3); color: var(--text2);
+      flex-shrink: 0;
+    }
+    .rank-badge.top { background: linear-gradient(135deg, #FFD700, #FFA500); color: #1a1000; }
+
+    .status-badge {
+      padding: 4px 10px; border-radius: 100px;
+      font-size: 0.72rem; font-weight: 600; white-space: nowrap;
+    }
+    .status-selected { background: rgba(67,217,173,0.15); color: #43D9AD; border: 1px solid rgba(67,217,173,0.3); }
+    .status-rejected { background: rgba(255,101,132,0.12); color: #FF6584; border: 1px solid rgba(255,101,132,0.25); }
+
+    /* ── Keyword chips ── */
+    .keywords { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .kw-chip {
+      padding: 2px 8px; border-radius: 4px;
+      font-size: 0.7rem; font-weight: 500;
+      background: rgba(108,99,255,0.15); color: #9B93FF;
+      border: 1px solid rgba(108,99,255,0.2);
+    }
+
+    /* ── Interview scheduler ── */
+    .schedule-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+    .schedule-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      position: relative; overflow: hidden;
+    }
+    .schedule-card::before {
+      content: '';
+      position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      background: var(--accent);
+    }
+    .schedule-date-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface2); border-radius: var(--radius-sm);
+      padding: 4px 10px; font-size: 0.78rem; color: var(--text2);
+      margin-bottom: 0.75rem;
+    }
+    .schedule-time {
+      font-family: 'Syne', sans-serif; font-size: 1.5rem; font-weight: 800;
+      margin-bottom: 0.5rem; letter-spacing: -0.5px;
+    }
+    .schedule-name { font-size: 0.95rem; font-weight: 500; margin-bottom: 4px; }
+    .schedule-meta { font-size: 0.78rem; color: var(--text3); }
+    .schedule-interviewer {
+      display: flex; align-items: center; gap: 6px;
+      margin-top: 0.75rem; padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem; color: var(--text2);
+    }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center; padding: 5rem 2rem;
+    }
+    .empty-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.4; }
+    .empty-state h3 { font-family: 'Syne', sans-serif; font-weight: 700; margin-bottom: 0.5rem; }
+    .empty-state p { color: var(--text3); font-size: 0.9rem; }
+
+    /* ── Section header ── */
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+    .section-title { font-family: 'Syne', sans-serif; font-size: 1.2rem; font-weight: 700; }
+
+    /* ── Top candidates strip ── */
+    .top-strip {
+      background: linear-gradient(135deg, rgba(108,99,255,0.1), rgba(67,217,173,0.06));
+      border: 1px solid rgba(108,99,255,0.2);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .top-strip-header { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.8rem; color: var(--accent3); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 1rem; }
+    .top-strip-avatars { display: flex; gap: 10px; flex-wrap: wrap; }
+    .top-avatar-item { display: flex; align-items: center; gap: 8px; }
+    .top-avatar-name { font-size: 0.85rem; font-weight: 500; }
+    .top-avatar-score { font-size: 0.75rem; color: var(--text3); }
+
+    /* ── Page transitions ── */
+    .page-fade-in { animation: fadeIn 0.35s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ── Algo info panel ── */
+    .algo-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 2rem; }
+    .algo-pill {
+      padding: 6px 14px; border-radius: 100px;
+      font-size: 0.75rem; font-weight: 600;
+      border: 1px solid;
+    }
+    .algo-pill-lcs { background: rgba(108,99,255,0.1); color: #9B93FF; border-color: rgba(108,99,255,0.25); }
+    .algo-pill-ks  { background: rgba(255,101,132,0.1); color: #FF8FA4; border-color: rgba(255,101,132,0.25); }
+    .algo-pill-as  { background: rgba(67,217,173,0.1);  color: #43D9AD; border-color: rgba(67,217,173,0.25); }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+/* ─── Avatar color palette ─── */
+const AVATAR_COLORS = [
+  { bg: 'rgba(108,99,255,0.2)', color: '#9B93FF' },
+  { bg: 'rgba(255,101,132,0.2)', color: '#FF8FA4' },
+  { bg: 'rgba(67,217,173,0.2)', color: '#43D9AD' },
+  { bg: 'rgba(250,200,80,0.2)', color: '#FAC850' },
+  { bg: 'rgba(100,200,255,0.2)', color: '#64C8FF' },
+];
+const avatarColor = (name) => AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length];
+const initials = (name) => name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+
+/* ─── Score color ─── */
+const scoreColor = (score) => {
+  if (score >= 70) return '#43D9AD';
+  if (score >= 45) return '#FAC850';
+  return '#FF6584';
+};
+
+/* ─── API base URL ─── */
+const API = 'http://localhost:5000/api';
+
+/* ══════════════════════════════════════════════════════════
+   LOADING OVERLAY
+══════════════════════════════════════════════════════════ */
+function LoadingOverlay({ steps, currentStep }) {
+  return (
+    <div className="loading-overlay">
+      <div className="loading-ring" />
+      <div style={{ textAlign: 'center' }}>
+        <div style={{ fontFamily: 'Syne', fontWeight: 700, fontSize: '1.1rem', marginBottom: '0.5rem' }}>
+          Analyzing Resumes…
+        </div>
+        <div style={{ color: 'var(--text3)', fontSize: '0.82rem' }}>Powered by LCS · Knapsack · Activity Selection</div>
+      </div>
+      <div className="loading-steps">
+        {steps.map((s, i) => (
+          <div key={i} className={`loading-step ${i < currentStep ? 'done' : i === currentStep ? 'active' : ''}`}>
+            {i < currentStep ? '✓' : i === currentStep ? '›' : '○'} {s}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   UPLOAD PAGE
+══════════════════════════════════════════════════════════ */
+function UploadPage({ onSuccess }) {
+  const [files, setFiles] = useState([]);
+  const [jobDesc, setJobDesc] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const [topN, setTopN] = useState(5);
+  const [dragging, setDragging] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadStep, setLoadStep] = useState(0);
+  const [error, setError] = useState('');
+
+  const STEPS = [
+    'Extracting text from PDFs…',
+    'Running LCS similarity scoring…',
+    'Applying Fractional Knapsack selection…',
+    'Scheduling interviews (Activity Selection)…',
+    'Finalizing results…',
+  ];
+
+  const handleDrop = useCallback((e) => {
+    e.preventDefault(); setDragging(false);
+    const dropped = Array.from(e.dataTransfer.files).filter(f => f.name.match(/\.(pdf|txt)$/i));
+    setFiles(prev => [...prev, ...dropped]);
+  }, []);
+
+  const handleFileInput = (e) => {
+    const selected = Array.from(e.target.files);
+    setFiles(prev => [...prev, ...selected]);
+  };
+
+  const removeFile = (idx) => setFiles(prev => prev.filter((_, i) => i !== idx));
+
+  const handleSubmit = async () => {
+    if (!files.length) { setError('Please upload at least one resume.'); return; }
+    if (!jobDesc.trim()) { setError('Please enter a job description.'); return; }
+    setError(''); setLoading(true); setLoadStep(0);
+
+    // Simulate step progression
+    const stepInterval = setInterval(() => {
+      setLoadStep(prev => Math.min(prev + 1, STEPS.length - 1));
+    }, 900);
+
+    try {
+      const formData = new FormData();
+      files.forEach(f => formData.append('files[]', f));
+      formData.append('job_description', jobDesc);
+      formData.append('job_title', jobTitle || 'Open Position');
+      formData.append('top_n', topN);
+
+      const res = await fetch(`${API}/upload`, { method: 'POST', body: formData });
+      const data = await res.json();
+
+      clearInterval(stepInterval);
+      setLoadStep(STEPS.length);
+
+      if (!res.ok) throw new Error(data.error || 'Upload failed');
+      setTimeout(() => { setLoading(false); onSuccess(data); }, 600);
+    } catch (err) {
+      clearInterval(stepInterval);
+      setLoading(false);
+      setError(err.message || 'Something went wrong. Make sure the backend is running.');
+    }
+  };
+
+  const DEMO_CANDIDATES = [
+    { name: 'Arjun Mehta', score: 87, exp: 5, cgpa: 3.8, skills: ['Python','ML','TensorFlow'] },
+    { name: 'Sarah Chen', score: 79, exp: 3, cgpa: 3.6, skills: ['React','Node','AWS'] },
+    { name: 'Marcus Williams', score: 71, exp: 7, cgpa: 3.4, skills: ['Java','Spring','Docker'] },
+  ];
+
+  return (
+    <div className="page page-fade-in">
+      {loading && <LoadingOverlay steps={STEPS} currentStep={loadStep} />}
+      <div className="container">
+        <div className="upload-hero">
+          <h1>Hire Smarter.<br/>Not Harder.</h1>
+          <p>Drop your resumes, define your role, and let AI surface the best candidates in seconds.</p>
+          <div className="algo-pills" style={{ justifyContent: 'center', marginTop: '1.5rem' }}>
+            <span className="algo-pill algo-pill-lcs">LCS Similarity Matching</span>
+            <span className="algo-pill algo-pill-ks">Fractional Knapsack Ranking</span>
+            <span className="algo-pill algo-pill-as">Activity Selection Scheduling</span>
+          </div>
+        </div>
+
+        {error && (
+          <div style={{ background: 'rgba(255,101,132,0.1)', border: '1px solid rgba(255,101,132,0.25)', borderRadius: 'var(--radius-sm)', padding: '12px 16px', marginBottom: '1.5rem', color: '#FF8FA4', fontSize: '0.875rem' }}>
+            {error}
+          </div>
+        )}
+
+        <div className="upload-grid">
+          {/* Left: Resume upload */}
+          <div>
+            <div className="card">
+              <div className="card-title">Upload Resumes</div>
+              <div
+                className={`dropzone ${dragging ? 'over' : ''}`}
+                onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={handleDrop}
+              >
+                <input type="file" multiple accept=".pdf,.txt" onChange={handleFileInput} />
+                <div className="dropzone-icon">📄</div>
+                <h3>Drop resumes here</h3>
+                <p>PDF or TXT · Multiple files supported</p>
+              </div>
+              {files.length > 0 && (
+                <div className="file-list">
+                  {files.map((f, i) => (
+                    <div key={i} className="file-item">
+                      <div className="file-dot" />
+                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                      <span style={{ color: 'var(--text3)', fontSize: '0.72rem' }}>{(f.size/1024).toFixed(1)}KB</span>
+                      <button onClick={() => removeFile(i)} style={{ background: 'none', border: 'none', color: 'var(--text3)', cursor: 'pointer', fontSize: '1rem', padding: '0 2px' }}>×</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Demo preview */}
+            <div className="card" style={{ marginTop: '1rem', background: 'transparent', border: '1px dashed var(--border)' }}>
+              <div className="card-title">Preview — sample output</div>
+              {DEMO_CANDIDATES.map((c, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 0', borderBottom: i < 2 ? '1px solid var(--border)' : 'none' }}>
+                  <div className="avatar" style={{ width: 36, height: 36, fontSize: '0.75rem', ...avatarColor(c.name) }}>{initials(c.name)}</div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>{c.name}</div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 3 }}>
+                      {c.skills.slice(0,2).map(s => <span key={s} className="kw-chip">{s}</span>)}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontFamily: 'Syne', fontWeight: 700, color: scoreColor(c.score), fontSize: '0.95rem' }}>{c.score}%</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text3)' }}>match</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Right: Job details */}
+          <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
+            <div className="card-title">Job Details</div>
+            <div>
+              <label>Job Title</label>
+              <input type="text" placeholder="e.g. Senior ML Engineer" value={jobTitle} onChange={e => setJobTitle(e.target.value)} />
+            </div>
+            <div style={{ marginTop: '1rem', flex: 1 }}>
+              <label>Job Description *</label>
+              <textarea
+                placeholder="Paste the full job description here…&#10;&#10;Include required skills, qualifications, experience, and responsibilities for best results."
+                value={jobDesc}
+                onChange={e => setJobDesc(e.target.value)}
+                style={{ minHeight: 220 }}
+              />
+            </div>
+            <div className="form-row">
+              <div>
+                <label>Top Candidates to Select</label>
+                <input type="number" min={1} max={20} value={topN} onChange={e => setTopN(Number(e.target.value))} />
+              </div>
+            </div>
+            <button
+              className="btn btn-primary btn-full"
+              style={{ marginTop: '1.5rem' }}
+              disabled={!files.length || !jobDesc.trim()}
+              onClick={handleSubmit}
+            >
+              ⚡ Start Analysis
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   DASHBOARD PAGE
+══════════════════════════════════════════════════════════ */
+function DashboardPage({ results, sessionId }) {
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [expanded, setExpanded] = useState(null);
+
+  if (!results) {
+    return (
+      <div className="page page-fade-in">
+        <div className="container">
+          <div className="empty-state">
+            <div className="empty-icon">📊</div>
+            <h3>No analysis yet</h3>
+            <p>Upload resumes and start an analysis to see results here.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const { ranked = [], schedule = [], total_parsed = 0, session_id } = results;
+  const selected = ranked.filter(c => c.selected);
+  const avgScore = ranked.length ? (ranked.reduce((a, c) => a + (c.lcs_score || 0), 0) / ranked.length).toFixed(1) : 0;
+
+  const filtered = ranked.filter(c => {
+    const matchSearch = !search || c.name.toLowerCase().includes(search.toLowerCase()) ||
+      (c.matched_keywords || []).some(k => k.includes(search.toLowerCase()));
+    const matchFilter = filter === 'all' || (filter === 'selected' ? c.selected : !c.selected);
+    return matchSearch && matchFilter;
+  });
+
+  const handleExport = () => {
+    window.open(`${API}/candidates/export?session_id=${sessionId || session_id}`, '_blank');
+  };
+
+  return (
+    <div className="page page-fade-in">
+      <div className="container">
+        <div className="section-header">
+          <div className="section-title">Candidate Dashboard</div>
+          <button className="btn btn-ghost btn-sm" onClick={handleExport}>⬇ Export CSV</button>
+        </div>
+
+        {/* Stats */}
+        <div className="stats-row">
+          <div className="stat-card">
+            <div className="stat-label">Total Parsed</div>
+            <div className="stat-value">{total_parsed || ranked.length}</div>
+            <div className="stat-sub">resumes analyzed</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Selected</div>
+            <div className="stat-value" style={{ color: '#43D9AD' }}>{selected.length}</div>
+            <div className="stat-sub">top candidates</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Avg LCS Score</div>
+            <div className="stat-value" style={{ color: '#9B93FF' }}>{avgScore}%</div>
+            <div className="stat-sub">match quality</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Interviews</div>
+            <div className="stat-value" style={{ color: '#FAC850' }}>{schedule.length}</div>
+            <div className="stat-sub">auto-scheduled</div>
+          </div>
+        </div>
+
+        {/* Top candidates strip */}
+        {selected.length > 0 && (
+          <div className="top-strip">
+            <div className="top-strip-header">⭐ Top Selected Candidates</div>
+            <div className="top-strip-avatars">
+              {selected.map((c, i) => (
+                <div key={i} className="top-avatar-item">
+                  <div className="avatar" style={{ width: 36, height: 36, fontSize: '0.75rem', ...avatarColor(c.name) }}>{initials(c.name)}</div>
+                  <div>
+                    <div className="top-avatar-name">{c.name}</div>
+                    <div className="top-avatar-score">{(c.lcs_score || 0).toFixed(1)}% match</div>
+                  </div>
+                  {i < selected.length - 1 && <div style={{ width: 1, height: 28, background: 'var(--border)', marginLeft: 8 }} />}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Toolbar */}
+        <div className="toolbar">
+          <div className="search-wrap">
+            <span className="search-icon">🔍</span>
+            <input type="text" placeholder="Search by name or skill…" value={search} onChange={e => setSearch(e.target.value)} />
+          </div>
+          {['all','selected','rejected'].map(f => (
+            <button key={f} className={`filter-btn ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
+              {f.charAt(0).toUpperCase() + f.slice(1)}
+            </button>
+          ))}
+        </div>
+
+        {/* Candidate list */}
+        <div className="candidates-grid">
+          {filtered.length === 0 && (
+            <div className="empty-state" style={{ padding: '3rem' }}>
+              <div className="empty-icon">🔍</div>
+              <h3>No matches</h3>
+              <p>Try adjusting your search or filter.</p>
+            </div>
+          )}
+          {filtered.map((c, idx) => {
+            const col = avatarColor(c.name);
+            const isTop = c.rank <= 3;
+            const scoreVal = c.lcs_score || 0;
+            const isExpanded = expanded === idx;
+            return (
+              <div key={idx}
+                className={`candidate-card ${c.selected ? 'selected-card' : 'rejected-card'}`}
+                onClick={() => setExpanded(isExpanded ? null : idx)}
+                style={{ cursor: 'pointer', display: 'block' }}
+              >
+                <div style={{ display: 'grid', gridTemplateColumns: '48px 1fr auto auto auto', alignItems: 'center', gap: '1rem' }}>
+                  <div className="avatar" style={col}>{initials(c.name)}</div>
+                  <div className="candidate-info">
+                    <h3>{c.name}</h3>
+                    <div className="candidate-meta">
+                      {c.experience ? <span>📅 {c.experience}y exp</span> : null}
+                      {c.cgpa ? <span>🎓 {c.cgpa} GPA</span> : null}
+                      {c.composite_score ? <span>⚡ {c.composite_score.toFixed(1)} composite</span> : null}
+                    </div>
+                  </div>
+                  <div className="score-wrap">
+                    <div className="score-label">LCS Match</div>
+                    <div className="score-num" style={{ color: scoreColor(scoreVal) }}>{scoreVal.toFixed(1)}%</div>
+                    <div className="score-bar"><div className="score-fill" style={{ width: `${scoreVal}%`, background: scoreColor(scoreVal) }} /></div>
+                  </div>
+                  <div className={`rank-badge ${isTop ? 'top' : ''}`}>#{c.rank}</div>
+                  <div className={`status-badge ${c.selected ? 'status-selected' : 'status-rejected'}`}>
+                    {c.selected ? '✓ Selected' : '✗ Rejected'}
+                  </div>
+                </div>
+
+                {isExpanded && (
+                  <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }} onClick={e => e.stopPropagation()}>
+                    {(c.matched_keywords || []).length > 0 && (
+                      <div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text3)', marginBottom: '6px', fontWeight: 500 }}>MATCHED KEYWORDS</div>
+                        <div className="keywords">
+                          {(c.matched_keywords || []).map((k, i) => <span key={i} className="kw-chip">{k}</span>)}
+                        </div>
+                      </div>
+                    )}
+                    {c.selected && (() => {
+                      const slot = (results.schedule || []).find(s => s.candidate_id === c.candidate_id);
+                      if (!slot) return null;
+                      return (
+                        <div style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', color: 'var(--accent3)' }}>
+                          📅 Interview: {slot.date} · {slot.start_time}–{slot.end_time} · {slot.interviewer}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   SCHEDULER PAGE
+══════════════════════════════════════════════════════════ */
+function SchedulerPage({ results }) {
+  if (!results || !results.schedule || results.schedule.length === 0) {
+    return (
+      <div className="page page-fade-in">
+        <div className="container">
+          <div className="empty-state">
+            <div className="empty-icon">📅</div>
+            <h3>No interviews scheduled</h3>
+            <p>Run an analysis first to auto-generate interview slots.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const schedule = results.schedule;
+  const ranked = results.ranked || [];
+
+  // Group by date
+  const byDate = schedule.reduce((acc, s) => {
+    (acc[s.date] = acc[s.date] || []).push(s);
+    return acc;
+  }, {});
+
+  return (
+    <div className="page page-fade-in">
+      <div className="container">
+        <div className="section-header">
+          <div className="section-title">Interview Schedule</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span className="algo-pill algo-pill-as" style={{ fontSize: '0.7rem' }}>Activity Selection Algorithm</span>
+          </div>
+        </div>
+
+        <div style={{ background: 'rgba(67,217,173,0.05)', border: '1px solid rgba(67,217,173,0.15)', borderRadius: 'var(--radius)', padding: '1rem 1.25rem', marginBottom: '1.5rem', fontSize: '0.85rem', color: 'var(--text2)' }}>
+          📌 {schedule.length} non-overlapping interview slots auto-assigned using the Activity Selection greedy algorithm. All slots are conflict-free.
+        </div>
+
+        {Object.entries(byDate).map(([date, slots]) => (
+          <div key={date} style={{ marginBottom: '2rem' }}>
+            <div style={{ fontFamily: 'Syne', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text3)', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ width: 24, height: 1, background: 'var(--border)' }} />
+              {new Date(date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+              <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+            </div>
+            <div className="schedule-grid">
+              {slots.map((s, i) => {
+                const candidate = ranked.find(r => r.candidate_id === s.candidate_id);
+                const col = avatarColor(s.name);
+                return (
+                  <div key={i} className="schedule-card">
+                    <div className="schedule-date-badge">
+                      <span>📅</span>
+                      <span>{date}</span>
+                    </div>
+                    <div className="schedule-time">{s.start_time} <span style={{ color: 'var(--text3)', fontSize: '1rem' }}>–</span> {s.end_time}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+                      <div className="avatar" style={{ width: 32, height: 32, fontSize: '0.7rem', ...col }}>{initials(s.name)}</div>
+                      <div>
+                        <div className="schedule-name">{s.name}</div>
+                        {candidate && <div className="schedule-meta">Match: {(candidate.lcs_score || 0).toFixed(1)}% · Rank #{s.rank}</div>}
+                      </div>
+                    </div>
+                    <div className="schedule-interviewer">
+                      <span>👤</span>
+                      <span>{s.interviewer}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        {/* Timeline visual */}
+        <div className="card" style={{ marginTop: '2rem' }}>
+          <div className="card-title">Timeline View</div>
+          <div style={{ position: 'relative', paddingLeft: '80px' }}>
+            {schedule.map((s, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: i < schedule.length-1 ? '1px solid var(--border)' : 'none' }}>
+                <div style={{ position: 'absolute', left: 0, width: 70, textAlign: 'right', fontFamily: 'Syne', fontWeight: 700, fontSize: '0.8rem', color: 'var(--accent)' }}>{s.start_time}</div>
+                <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
+                <div style={{ flex: 1 }}>
+                  <span style={{ fontWeight: 500, fontSize: '0.88rem' }}>{s.name}</span>
+                  <span style={{ color: 'var(--text3)', fontSize: '0.78rem', marginLeft: 8 }}>with {s.interviewer}</span>
+                </div>
+                <span className="status-badge status-selected" style={{ fontSize: '0.68rem' }}>Scheduled</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   ROOT APP
+══════════════════════════════════════════════════════════ */
+function App() {
+  const [page, setPage] = useState('upload');
+  const [results, setResults] = useState(null);
+  const [sessionId, setSessionId] = useState(null);
+
+  const handleSuccess = (data) => {
+    setResults(data);
+    setSessionId(data.session_id);
+    setPage('dashboard');
+  };
+
+  const selected = results ? (results.ranked || []).filter(c => c.selected).length : 0;
+  const schedule = results ? (results.schedule || []).length : 0;
+
+  return (
+    <>
+      <nav>
+        <div className="nav-logo">HireIQ</div>
+        <div className="nav-tabs">
+          <button className={`nav-tab ${page === 'upload' ? 'active' : ''}`} onClick={() => setPage('upload')}>Upload</button>
+          <button className={`nav-tab ${page === 'dashboard' ? 'active' : ''}`} onClick={() => setPage('dashboard')}>
+            Dashboard
+            {results && <span className="nav-badge">{(results.ranked || []).length}</span>}
+          </button>
+          <button className={`nav-tab ${page === 'schedule' ? 'active' : ''}`} onClick={() => setPage('schedule')}>
+            Schedule
+            {schedule > 0 && <span className="nav-badge">{schedule}</span>}
+          </button>
+        </div>
+      </nav>
+
+      {page === 'upload'     && <UploadPage onSuccess={handleSuccess} />}
+      {page === 'dashboard'  && <DashboardPage results={results} sessionId={sessionId} />}
+      {page === 'schedule'   && <SchedulerPage results={results} />}
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
